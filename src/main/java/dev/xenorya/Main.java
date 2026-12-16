@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Main {
     private static final Pos PLAYER_SPAWN = new Pos(0, 41, 0);
-    private static final Pos UNKNOWN_SPAWN = new Pos(10, 42, 0);
+    private static final Pos VEYRITH_SPAWN = new Pos(10, 42, 0);
 
     private Main() {}
 
@@ -41,30 +41,30 @@ public final class Main {
             event.getPlayer().setRespawnPoint(PLAYER_SPAWN);
         });
 
-        UnknownEncounter encounter = new UnknownEncounter(world);
+        VeyrithEncounter encounter = new VeyrithEncounter(world);
         encounter.spawn();
 
         server.start("0.0.0.0", 25565);
         System.out.println("Xenorya Minestom is online for Minecraft 26.2.");
-        System.out.println("The Unknown encounter is active. Join localhost:25565.");
+        System.out.println("Veyrith encounter is active. Join localhost:25565.");
     }
 
-    private static final class UnknownEncounter {
+    private static final class VeyrithEncounter {
         private final InstanceContainer world;
         private final EntityCreature mob;
         private final Set<UUID> warnedPlayers = ConcurrentHashMap.newKeySet();
         private final Set<UUID> angeredPlayers = ConcurrentHashMap.newKeySet();
 
-        private UnknownEncounter(InstanceContainer world) {
+        private VeyrithEncounter(InstanceContainer world) {
             this.world = world;
             this.mob = new EntityCreature(EntityType.IRON_GOLEM);
             this.mob.setNoGravity(true);
-            this.mob.setCustomName(Component.text("THE UNKNOWN", NamedTextColor.DARK_PURPLE));
+            this.mob.setCustomName(Component.text("Veyrith", NamedTextColor.DARK_PURPLE));
             this.mob.setCustomNameVisible(true);
         }
 
         private void spawn() {
-            mob.setInstance(world, UNKNOWN_SPAWN);
+            mob.setInstance(world, VEYRITH_SPAWN);
 
             MinecraftServer.getSchedulerManager()
                     .buildTask(this::tick)
@@ -77,13 +77,13 @@ public final class Main {
                 double distance = player.getPosition().distance(mob.getPosition());
 
                 if (distance <= 9 && warnedPlayers.add(player.getUuid())) {
-                    player.sendMessage(Component.text("THE UNKNOWN: GET AWAY.", NamedTextColor.DARK_PURPLE));
-                    player.sendMessage(Component.text("A horrible scream echoes around you...", NamedTextColor.GRAY));
+                    player.sendMessage(Component.text("Veyrith: GET AWAY.", NamedTextColor.DARK_PURPLE));
+                    player.sendMessage(Component.text("A a strange magical cry echoes across the End...", NamedTextColor.GRAY));
                 }
 
                 if (distance <= 5 && angeredPlayers.add(player.getUuid())) {
-                    player.sendMessage(Component.text("THE UNKNOWN is getting angrier.", NamedTextColor.DARK_PURPLE));
-                    player.sendMessage(Component.text("It reaches out and begins drifting towards you.", NamedTextColor.GRAY));
+                    player.sendMessage(Component.text("Veyrith is becoming restless.", NamedTextColor.DARK_PURPLE));
+                    player.sendMessage(Component.text("It reaches out and drifts towards you.", NamedTextColor.GRAY));
                 }
 
                 if (angeredPlayers.contains(player.getUuid()) && distance > 1.8) {
@@ -105,8 +105,8 @@ public final class Main {
                 }
 
                 if (angeredPlayers.contains(player.getUuid()) && distance <= 1.8) {
-                    player.sendMessage(Component.text("The Unknown stops inches away, then vanishes into purple haze.", NamedTextColor.DARK_PURPLE));
-                    mob.teleport(UNKNOWN_SPAWN);
+                    player.sendMessage(Component.text("Veyrith stops inches away, then vanishes into purple haze.", NamedTextColor.DARK_PURPLE));
+                    mob.teleport(VEYRITH_SPAWN);
                     angeredPlayers.remove(player.getUuid());
                     warnedPlayers.remove(player.getUuid());
                 }
