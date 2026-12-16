@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.xenorya'
-version = '0.2.0'
+version = '0.3.0'
 
 repositories {
     mavenCentral()
@@ -20,11 +20,12 @@ java {
     }
 }
 
-// Bundle the editable creature source and generated Blender rig inside the same runnable JAR.
+// Include both the editable source model and the vanilla-client resource pack in the server JAR.
 sourceSets {
     main {
         resources {
             srcDir 'assets/the_unknown'
+            srcDir 'resource-pack'
         }
     }
 }
@@ -38,7 +39,7 @@ tasks.named('jar') {
 }
 
 tasks.named('shadowJar') {
-    archiveBaseName = 'Veyrith-Xenorya'
+    archiveBaseName = 'Xenorya-Server'
     archiveVersion = project.version
     archiveClassifier = ''
     mergeServiceFiles()
@@ -47,6 +48,13 @@ tasks.named('shadowJar') {
     }
 }
 
+tasks.register('resourcePackZip', Zip) {
+    archiveFileName = 'Xenorya-Resource-Pack-26.2.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from('resource-pack')
+}
+
 tasks.named('build') {
     dependsOn tasks.named('shadowJar')
+    dependsOn tasks.named('resourcePackZip')
 }
