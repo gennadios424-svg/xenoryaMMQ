@@ -109,11 +109,7 @@ def make_action(name, length, keys):
                 pb.rotation_mode = "XYZ"
                 pb.rotation_euler = rot
                 pb.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
-    for fc in action.fcurves:
-        for kp in fc.keyframe_points:
-            kp.interpolation = "BEZIER"
-        # Cyclic modifiers make each action loop smoothly.
-        fc.modifiers.new("CYCLES")
+    # Matching first/last poses make the action easy to loop in the game engine.
     action.use_fake_user = True
     return action
 
