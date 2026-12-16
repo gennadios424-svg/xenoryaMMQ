@@ -20,12 +20,14 @@ java {
     }
 }
 
-// Include both the editable source model and the vanilla-client resource pack in the server JAR.
+// Include the editable source model and resource-pack assets in the server JAR.
+// Documentation files stay outside the runtime resources to avoid duplicate README entries.
 sourceSets {
     main {
         resources {
             srcDir 'assets/the_unknown'
             srcDir 'resource-pack'
+            exclude '**/README.md'
         }
     }
 }
