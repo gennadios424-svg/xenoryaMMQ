@@ -42,7 +42,7 @@ public final class Main {
         new VeyrithSquad(world).spawn();
         server.start("0.0.0.0", 25565);
         System.out.println("Xenorya Minestom is online for Minecraft 26.2.");
-        System.out.println("Veyrith ship-guard squad active. Join localhost:25565.");
+        System.out.println("Four Veyrith guards are patrolling the End ship approach.");
     }
 
     private static final class VeyrithSquad {
@@ -53,11 +53,7 @@ public final class Main {
         private final List<VeyrithModel> soldiers = new ArrayList<>();
         private final java.util.Set<UUID> announced = ConcurrentHashMap.newKeySet();
         private boolean alerted;
-        private int attackCooldown;
-        private int attackWindup;
-        private int recovery;
         private long ticks;
-        private float formationYaw;
 
         private VeyrithSquad(InstanceContainer world) {
             this.world = world;
@@ -76,9 +72,6 @@ public final class Main {
         private void tick() {
             ticks += 2;
             soldiers.forEach(VeyrithModel::tick);
-            if (attackCooldown > 0) attackCooldown--;
-            if (attackWindup > 0) attackWindup--;
-            if (recovery > 0) recovery--;
 
             var target = world.getPlayers().stream()
                     .min((a, b) -> Double.compare(
@@ -96,20 +89,20 @@ public final class Main {
             double dx = player.x() - SQUAD_CENTER.x();
             double dz = player.z() - SQUAD_CENTER.z();
             double distance = Math.sqrt(dx * dx + dz * dz);
-            formationYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            float facing = (float) Math.toDegrees(Math.atan2(-dx, dz));
 
             if (!alerted && distance <= ALERT_RADIUS) {
                 alerted = true;
                 if (announced.add(target.getUuid())) {
-                    target.sendMessage(Component.text("The Veyrith guards block your way.", NamedTextColor.DARK_PURPLE));
+                    target.sendMessage(Component.text(
+                            "The Veyrith guards have noticed you. They move to block the approach.",
+                            NamedTextColor.DARK_PURPLE));
                 }
                 play(target, SoundEvent.ENTITY_ENDERMAN_STARE, 0.75f, 0.7f);
             }
 
             if (alerted && distance >= RELEASE_RADIUS) {
                 alerted = false;
-                attackWindup = 0;
-                recovery = 0;
                 patrol();
                 return;
             }
@@ -119,56 +112,31 @@ public final class Main {
                 return;
             }
 
-            // The squad faces as one unit. Slots are perpendicular to the player's direction.
-            double sideX = Math.cos(Math.toRadians(formationYaw));
-            double sideZ = Math.sin(Math.toRadians(formationYaw));
-            boolean allInPlace = true;
-
+            // Re-form shoulder-to-shoulder, facing the approaching player.
+            double sideX = Math.cos(Math.toRadians(facing));
+            double sideZ = Math.sin(Math.toRadians(facing));
             for (int i = 0; i < soldiers.size(); i++) {
-                VeyrithModel soldier = soldiers.get(i);
+                VeyrithModel guard = soldiers.get(i);
                 double slot = (i - (SOLDIER_COUNT - 1) / 2.0) * 1.05;
                 Pos goal = new Pos(SQUAD_CENTER.x() + sideX * slot, SQUAD_CENTER.y(),
-                        SQUAD_CENTER.z() + sideZ * slot, formationYaw, 0);
-                Pos here = soldier.position();
+                        SQUAD_CENTER.z() + sideZ * slot, facing, 0);
+                Pos here = guard.position();
                 double sx = goal.x() - here.x();
                 double sz = goal.z() - here.z();
                 double remaining = Math.sqrt(sx * sx + sz * sz);
 
-                if (remaining > 0.16) {
-                    allInPlace = false;
+                if (remaining > 0.12) {
                     double step = Math.min(0.24, remaining);
-                    soldier.setMotion(VeyrithModel.Motion.PANIC_RUN);
-                    soldier.setPosition(new Pos(here.x() + sx / remaining * step, SQUAD_CENTER.y(),
-                            here.z() + sz / remaining * step, formationYaw, 0));
+                    guard.setMotion(VeyrithModel.Motion.PANIC_RUN);
+                    guard.setPosition(new Pos(here.x() + sx / remaining * step, SQUAD_CENTER.y(),
+                            here.z() + sz / remaining * step, facing, 0));
                 } else {
-                    soldier.setPosition(new Pos(here.x(), SQUAD_CENTER.y(), here.z(), formationYaw, 0));
-                    soldier.setMotion(VeyrithModel.Motion.FORMATION);
+                    guard.setPosition(new Pos(here.x(), SQUAD_CENTER.y(), here.z(), facing, 0));
+                    guard.setMotion(VeyrithModel.Motion.FORMATION);
                 }
             }
 
-            // They do not attack while still scrambling into their shield wall.
-            if (!allInPlace || distance > 2.6 || attackCooldown > 0 || attackWindup > 0 || recovery > 0) {
-                if (attackWindup > 0) soldiers.forEach(s -> s.setMotion(VeyrithModel.Motion.SPEAR_THRUST));
-                else if (recovery > 0) soldiers.forEach(s -> s.setMotion(VeyrithModel.Motion.RECOVER));
-                return;
-            }
-
-            attackCooldown = 34;
-            attackWindup = 6;
-            soldiers.forEach(s -> s.setMotion(VeyrithModel.Motion.SPEAR_THRUST));
-            play(target, SoundEvent.ENTITY_WARDEN_ROAR, 0.55f, 1.25f);
-            // Damage lands at the end of the short synchronized spear-thrust wind-up.
-            MinecraftServer.getSchedulerManager().buildTask(() -> {
-                if (target.isOnline() && target.getInstance() == world
-                        && target.getPosition().distance(SQUAD_CENTER) <= 3.2) {
-                    target.damage(net.minestom.server.entity.damage.Damage.fromEntity(
-                            soldiers.get(0).damageSource(), 2.0f));
-                    target.takeKnockback(0.35f, Math.sin(Math.toRadians(formationYaw)),
-                            -Math.cos(Math.toRadians(formationYaw)));
-                    play(target, SoundEvent.ENTITY_WARDEN_ATTACK_IMPACT, 0.65f, 1.1f);
-                }
-                recovery = 8;
-            }).delay(TaskSchedule.tick(6)).schedule();
+            // The guards hold their line; this prototype deliberately has no damage or weapon attacks.
         }
 
         private void patrol() {
@@ -179,20 +147,20 @@ public final class Main {
                 double slot = (i - (SOLDIER_COUNT - 1) / 2.0) * 1.05;
                 double x = centerX + slot;
                 double z = centerZ;
-                VeyrithModel soldier = soldiers.get(i);
-                Pos here = soldier.position();
+                VeyrithModel guard = soldiers.get(i);
+                Pos here = guard.position();
                 double dx = x - here.x();
                 double dz = z - here.z();
-                double dist = Math.sqrt(dx * dx + dz * dz);
+                double distance = Math.sqrt(dx * dx + dz * dz);
                 float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-                if (dist > 0.06) {
-                    double step = Math.min(0.045, dist);
-                    soldier.setMotion(VeyrithModel.Motion.PATROL);
-                    soldier.setPosition(new Pos(here.x() + dx / dist * step, SQUAD_CENTER.y(),
-                            here.z() + dz / dist * step, yaw, 0));
+                if (distance > 0.06) {
+                    double step = Math.min(0.045, distance);
+                    guard.setMotion(VeyrithModel.Motion.PATROL);
+                    guard.setPosition(new Pos(here.x() + dx / distance * step, SQUAD_CENTER.y(),
+                            here.z() + dz / distance * step, yaw, 0));
                 } else {
-                    soldier.setMotion(VeyrithModel.Motion.IDLE);
-                    soldier.face(yaw);
+                    guard.setMotion(VeyrithModel.Motion.IDLE);
+                    guard.face(yaw);
                 }
             }
         }
