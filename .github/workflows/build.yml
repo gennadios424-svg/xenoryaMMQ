@@ -1,4 +1,4 @@
-name: Build Veyrith Xenorya
+name: Build Xenorya
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y blender
-      - name: Generate Veyrith rig and animation actions
+      - name: Generate editable rig source
         run: |
           blender --background --python assets/the_unknown/build_veyrith_rig.py
           test -s assets/the_unknown/Veyrith_Rigged.blend
@@ -31,16 +31,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 'current'
-      - name: Build the single bundled runnable JAR
+      - name: Build server JAR and resource pack
         run: |
           gradle clean build
-          test -s build/libs/Veyrith-Xenorya-0.2.0.jar
-          jar tf build/libs/Veyrith-Xenorya-0.2.0.jar | grep -q 'the_unknown.obj'
-          jar tf build/libs/Veyrith-Xenorya-0.2.0.jar | grep -q 'Veyrith_Rigged.blend'
-          jar tf build/libs/Veyrith-Xenorya-0.2.0.jar | grep -q 'build_veyrith_rig.py'
-      - name: Upload the single JAR
+          test -s build/libs/Xenorya-Server-0.3.0.jar
+          test -s build/distributions/Xenorya-Resource-Pack-26.2.zip
+          jar tf build/libs/Xenorya-Server-0.3.0.jar | grep -q 'xenorya/models/item/guard.json'
+          jar tf build/libs/Xenorya-Server-0.3.0.jar | grep -q 'xenorya/items/guard.json'
+          unzip -t build/distributions/Xenorya-Resource-Pack-26.2.zip
+      - name: Upload Xenorya build
         uses: actions/upload-artifact@v4
         with:
-          name: Veyrith-Xenorya
-          path: build/libs/Veyrith-Xenorya-0.2.0.jar
+          name: Xenorya-Server-and-Resource-Pack
+          path: |
+            build/libs/Xenorya-Server-0.3.0.jar
+            build/distributions/Xenorya-Resource-Pack-26.2.zip
           if-no-files-found: error
