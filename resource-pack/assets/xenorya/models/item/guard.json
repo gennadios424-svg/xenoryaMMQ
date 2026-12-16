@@ -4,7 +4,7 @@
     "armor": "minecraft:block/purple_terracotta",
     "trim": "minecraft:block/purpur_block",
     "dark": "minecraft:block/purple_glazed_terracotta",
-    "light": "minecraft:block:magenta_concrete"
+    "light": "minecraft:block/magenta_concrete"
   },
   "elements": [
     {
