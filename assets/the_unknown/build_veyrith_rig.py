@@ -4,11 +4,11 @@ Run from Blender's Scripting workspace with this file in the same folder
 as the original OBJ/MTL. It imports the mesh, creates a humanoid armature,
 binds the mesh with automatic weights, and creates four looping actions.
 """
-import bpy, math
+import bpy, math, os
 from mathutils import Vector
 
-ROOT = bpy.path.abspath("//")
-OBJ = ROOT + "the_unknown.obj"
+ROOT = os.path.dirname(os.path.abspath(__file__))
+OBJ = os.path.join(ROOT, "the_unknown.obj")
 ARMATURE_NAME = "Veyrith_Rig"
 
 # Clear scene, then import the source mesh (Blender's OBJ importer converts it to Z-up).
@@ -142,5 +142,5 @@ make_action("Veyrith_Arcane_Idle", 60, [
 bpy.ops.object.select_all(action="DESELECT")
 rig.select_set(True)
 bpy.context.view_layer.objects.active = rig
-bpy.ops.wm.save_as_mainfile(filepath=ROOT + "Veyrith_Rigged.blend")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "Veyrith_Rigged.blend"))
 print("Veyrith rig built. Actions: Idle, Walk, Run, Arcane_Idle.")
