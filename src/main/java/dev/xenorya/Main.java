@@ -20,8 +20,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Main {
-    private static final Pos PLAYER_SPAWN = new Pos(0, 42, 0);
-    private static final Pos UNKNOWN_SPAWN = new Pos(10, 43, 0);
+    private static final Pos PLAYER_SPAWN = new Pos(0, 41, 0);
+    private static final Pos UNKNOWN_SPAWN = new Pos(10, 42, 0);
 
     private Main() {}
 
@@ -30,8 +30,10 @@ public final class Main {
 
         InstanceManager instanceManager = MinecraftServer.getInstanceManager();
         InstanceContainer world = instanceManager.createInstanceContainer();
-        world.setGenerator(unit -> unit.modifier().fillHeight(0, 40, Block.STONE));
-        world.setGenerator(unit -> unit.modifier().setBlock(0, 40, 0, Block.GRASS_BLOCK));
+        world.setGenerator(unit -> {
+            unit.modifier().fillHeight(0, 40, Block.STONE);
+            unit.modifier().fillHeight(40, 41, Block.GRASS_BLOCK);
+        });
 
         GlobalEventHandler events = MinecraftServer.getGlobalEventHandler();
         events.addListener(AsyncPlayerConfigurationEvent.class, event -> {
