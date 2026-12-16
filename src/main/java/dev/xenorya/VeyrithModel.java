@@ -16,7 +16,7 @@ import net.minestom.server.item.Material;
  * than a collection of unrelated vanilla item displays.
  */
 public final class VeyrithModel {
-    public enum Motion { IDLE, PATROL, PANIC_RUN, FORMATION, SPEAR_THRUST, RECOVER }
+    public enum Motion { IDLE, PATROL, PANIC_RUN, FORMATION }
 
     private final Entity display;
     private Pos anchor;
@@ -42,10 +42,6 @@ public final class VeyrithModel {
 
     public Pos position() {
         return anchor;
-    }
-
-    public Entity damageSource() {
-        return display;
     }
 
     public void face(float yaw) {
