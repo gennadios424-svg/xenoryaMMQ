@@ -78,7 +78,7 @@ public final class Main {
 
                 if (distance <= 9 && warnedPlayers.add(player.getUuid())) {
                     player.sendMessage(Component.text("Veyrith: GET AWAY.", NamedTextColor.DARK_PURPLE));
-                    player.sendMessage(Component.text("A a strange magical cry echoes across the End...", NamedTextColor.GRAY));
+                    player.sendMessage(Component.text("A strange magical cry echoes across the End...", NamedTextColor.GRAY));
                 }
 
                 if (distance <= 5 && angeredPlayers.add(player.getUuid())) {
