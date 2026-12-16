@@ -1,29 +1,27 @@
-# Veyrith — End creature source asset
+# Veyrith — End creature
 
-Veyrith is a curious, magical creature that inhabits the End. This is a fantasy-game creature, not a horror character.
+Veyrith is a curious, magical creature that inhabits the End. The project is a fantasy game encounter, not a horror mod.
 
-## Files
-- `the_unknown.obj` — original editable low-poly mesh (filename retained for compatibility).
-- `the_unknown.mtl` — updated violet/lilac material palette.
-- `build_veyrith_rig.py` — Blender automation script that builds a humanoid armature, binds the imported mesh, creates four looping animation actions, and saves `Veyrith_Rigged.blend`.
+## Included in the one runnable JAR
+The build bundles the Minestom server code together with:
+- The editable purple/lilac OBJ model and its material file.
+- The Blender rig-generation script.
+- The generated `Veyrith_Rigged.blend` file with four animation actions.
 
-## Build the rig and animations
-1. Install Blender 4.x.
-2. Put the OBJ, MTL, and Python script in the same folder.
-3. Open Blender → Scripting → Open, select `build_veyrith_rig.py`, then click **Run Script**.
-4. The script creates and saves `Veyrith_Rigged.blend` in that folder.
-
-The generated actions are:
+## Rig and animations
+The automated build runs Blender and creates:
 - `Veyrith_Idle` — gentle breathing and head movement.
 - `Veyrith_Walk` — relaxed alternating steps.
 - `Veyrith_Run` — faster movement cycle.
 - `Veyrith_Arcane_Idle` — raises its arms as if sensing End energy.
 
-## Visual direction
-- Main body: deep violet.
-- Secondary areas: dark purple.
-- Eyes and magical accents: pale lilac.
-- Setting: End islands and End caves; curious and territorial, not evil.
+To regenerate locally, install Blender 4.x and run:
+```sh
+blender --background --python assets/the_unknown/build_veyrith_rig.py
+```
 
-## Integration status
-The OBJ is still the editable source mesh. The Blender script is the rig/animation generator; it must be run in Blender to produce the native `.blend` file. This does not yet make Veyrith a rendered Minestom entity. The next game-integration step is exporting the rigged mesh/animation data into a client-supported Minecraft model/resource-pack format and connecting it to the Minestom entity.
+## Important game-rendering status
+The single JAR contains the source model and generated rig/animation data. Minestom does not render arbitrary Blender meshes directly. A Minecraft client resource-pack model and its entity-display integration are still required before the custom purple mesh and its animations appear in-game; until that integration is completed, the Java prototype still uses a vanilla placeholder entity.
+
+## Setting
+Veyrith belongs in the End, especially the outer islands and cave-like End stone formations. It is curious and territorial, not evil.
