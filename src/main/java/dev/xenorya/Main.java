@@ -98,7 +98,7 @@ public final class Main {
                 attackWindup--;
                 model.setMotion(VeyrithModel.Motion.ATTACK);
                 if (attackWindup == 2) {
-                    target.damage(net.minestom.server.entity.damage.Damage.fromEntity(null, 4.0f));
+                    target.damage(net.minestom.server.entity.damage.Damage.fromEntity(model.damageSource(), 4.0f));
                     target.takeKnockback(0.55f, Math.sin(Math.toRadians(yaw)), -Math.cos(Math.toRadians(yaw)));
                     play(target, SoundEvent.ENTITY_WARDEN_ATTACK_IMPACT, 0.9f, 0.8f);
                     attackRecovery = 8;
