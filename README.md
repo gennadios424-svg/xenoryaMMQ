@@ -1,6 +1,6 @@
 # Xenorya Minestom
 
-A standalone Minestom server project targeting **Minecraft Java 26.2**.
+A standalone Minestom server prototype targeting **Minecraft Java 26.2**.
 
 ## Requirements
 
@@ -14,8 +14,11 @@ gradle clean build
 ```
 
 Build outputs:
+
 - `build/libs/Xenorya-Server-0.3.0.jar` — runnable Minestom server.
-- `build/distributions/Xenorya-Resource-Pack-26.2.zip` — resource pack for vanilla Minecraft clients.
+- `build/distributions/Xenorya-Resource-Pack-26.2.zip` — client resource pack.
+
+The latest CI build is published under the repository's **Actions → Build Xenorya → Artifacts**.
 
 ## Run
 
@@ -23,14 +26,23 @@ Build outputs:
 java -jar build/libs/Xenorya-Server-0.3.0.jar
 ```
 
-Connect using a Minecraft Java 26.2 client to `localhost:25565`.
+Connect with a Minecraft Java 26.2 client to `localhost:25565`.
 
-## End ship guards
+## Veyrith guards
 
-The four guards now render as a single connected 3D item model named `xenorya:guard`, rather than a pile of separate item displays. The resource pack uses vanilla purple and purpur textures.
+- Four small purple guards patrol the End-stone/Purpur test platform.
+- When a player approaches, the guards notice them, turn toward them, and rapidly reform into a shoulder-to-shoulder line.
+- They hold their line and return to patrol after the player leaves the area.
+- The prototype is non-damaging: there is no combat or weapon-attack behaviour.
 
-### Current limitations
+## Model and client pack
 
-- The connected model is static. Vanilla resource packs cannot add arbitrary skeletal animation to a custom humanoid entity.
-- The server currently includes the pack in its build outputs, but it does not yet automatically offer it to joining players. That requires a public HTTPS URL for the ZIP and its SHA-1 hash.
-- Movement and squad behaviour remain server-side.
+The guards are rendered as one resource-pack item model, rather than many disconnected display entities. The model uses vanilla block textures and includes connected body geometry, armor details, and a forearm guard plate.
+
+**Known limitation:** the model is currently static. The server moves and turns the whole model, but it does not yet have independently animated legs, arms, or facial expressions. A standard resource pack alone cannot provide arbitrary skeletal animation for this custom entity.
+
+The resource-pack ZIP is built alongside the server JAR. For Minecraft's built-in server resource-pack prompt, the ZIP must first be hosted at a stable public HTTPS URL and its SHA-1 hash supplied to the server's resource-pack configuration. That hosting step is not configured in this repository yet, so the server does not claim to auto-install the pack.
+
+## Project status
+
+This is a working prototype and build artifact, not a finished game. The next visual milestone is replacing the static item-model display with a client-supported animated model solution, then testing the result in an actual Minecraft client.
