@@ -12,16 +12,14 @@ import net.minestom.server.item.Material;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Temporary multipart soldier prototype. A custom resource-pack model is still required
- * for the final detailed mesh and true skeletal animation.
- */
+/** Compact End-ship guard made from display parts; resource-pack geometry is the next quality step. */
 public final class VeyrithModel {
     public enum Motion { IDLE, PATROL, PANIC_RUN, FORMATION, SPEAR_THRUST, RECOVER }
 
     private record Part(Entity entity, double x, double y, double z, Role role) {}
     private enum Role { BODY, HEAD, LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG,
-        LEFT_EYE, RIGHT_EYE, SHIELD, SPEAR }
+        LEFT_EYE, RIGHT_EYE, SHIELD, SPEAR, CHEST, LEFT_SHOULDER, RIGHT_SHOULDER,
+        HELMET, LEFT_BOOT, RIGHT_BOOT, BELT }
 
     private final Instance instance;
     private final List<Part> parts = new ArrayList<>();
@@ -33,18 +31,29 @@ public final class VeyrithModel {
         this.instance = instance;
         this.anchor = spawn;
 
-        add(Material.PURPLE_CONCRETE, 0, 1.20, 0, .30, .68, .22, Role.BODY);
-        add(Material.PURPLE_TERRACOTTA, 0, 1.92, 0, .31, .38, .28, Role.HEAD);
-        add(Material.PURPLE_CONCRETE, -.25, 1.30, 0, .13, .52, .13, Role.LEFT_ARM);
-        add(Material.PURPLE_CONCRETE, .25, 1.30, 0, .13, .52, .13, Role.RIGHT_ARM);
-        add(Material.PURPLE_TERRACOTTA, -.105, .48, 0, .15, .48, .16, Role.LEFT_LEG);
-        add(Material.PURPLE_TERRACOTTA, .105, .48, 0, .15, .48, .16, Role.RIGHT_LEG);
-        add(Material.WHITE_CONCRETE, -.09, 1.96, -.148, .04, .045, .025, Role.LEFT_EYE);
-        add(Material.WHITE_CONCRETE, .09, 1.96, -.148, .04, .045, .025, Role.RIGHT_EYE);
+        // Compact silhouette: about 1.35 blocks tall, with the feet at the anchor floor.
+        add(Material.PURPLE_CONCRETE, 0, .66, 0, .25, .48, .19, Role.BODY);
+        add(Material.PURPLE_TERRACOTTA, 0, 1.12, 0, .23, .27, .22, Role.HEAD);
+        add(Material.PURPLE_CONCRETE, -.205, .69, 0, .105, .38, .11, Role.LEFT_ARM);
+        add(Material.PURPLE_CONCRETE, .205, .69, 0, .105, .38, .11, Role.RIGHT_ARM);
+        add(Material.PURPLE_TERRACOTTA, -.09, .25, 0, .105, .43, .12, Role.LEFT_LEG);
+        add(Material.PURPLE_TERRACOTTA, .09, .25, 0, .105, .43, .12, Role.RIGHT_LEG);
+        add(Material.WHITE_CONCRETE, -.065, 1.14, -.116, .025, .025, .02, Role.LEFT_EYE);
+        add(Material.WHITE_CONCRETE, .065, 1.14, -.116, .025, .025, .02, Role.RIGHT_EYE);
 
-        // A visible shield and a short spear make the role readable even in the prototype.
-        add(Material.SHIELD, -.39, 1.15, -.20, .34, .43, .12, Role.SHIELD);
-        add(Material.TRIDENT, .39, 1.18, -.30, .10, .58, .10, Role.SPEAR);
+        // Visible armour: chest plate, shoulder guards, helmet rim, belt and boots.
+        add(Material.PURPLE_TERRACOTTA, 0, .72, -.105, .29, .31, .075, Role.CHEST);
+        add(Material.PURPLE_CONCRETE, -.225, .88, 0, .15, .16, .15, Role.LEFT_SHOULDER);
+        add(Material.PURPLE_CONCRETE, .225, .88, 0, .15, .16, .15, Role.RIGHT_SHOULDER);
+        add(Material.PURPUR_BLOCK, 0, 1.27, 0, .27, .07, .25, Role.HELMET);
+        add(Material.PURPUR_BLOCK, -.09, .09, -.015, .16, .16, .22, Role.LEFT_BOOT);
+        add(Material.PURPUR_BLOCK, .09, .09, -.015, .16, .16, .22, Role.RIGHT_BOOT);
+        add(Material.PURPUR_BLOCK, 0, .43, -.01, .28, .09, .22, Role.BELT);
+
+        // Shield is carried on the left; a plain stick shaft with a pointed end reads as a spear.
+        add(Material.SHIELD, -.34, .68, -.17, .30, .39, .09, Role.SHIELD);
+        add(Material.STICK, .32, .72, -.24, .055, .68, .055, Role.SPEAR);
+        add(Material.AMETHYST_SHARD, .32, 1.08, -.24, .09, .12, .09, Role.SPEAR);
         updateParts();
     }
 
@@ -56,7 +65,7 @@ public final class VeyrithModel {
         display.setAutoViewable(true);
         ItemDisplayMeta meta = (ItemDisplayMeta) display.getEntityMeta();
         meta.setItemStack(ItemStack.of(material));
-        meta.setDisplayContext(ItemDisplayMeta.DisplayContext.NONE);
+        meta.setDisplayContext(ItemDisplayMeta.DisplayContext.FIXED);
         meta.setScale(new Vec(sx, sy, sz));
         display.setInstance(instance, anchor).join();
         parts.add(new Part(display, x, y, z, role));
@@ -64,11 +73,7 @@ public final class VeyrithModel {
 
     public Pos position() { return anchor; }
     public Entity damageSource() { return parts.getFirst().entity(); }
-
-    public void face(float yaw) {
-        anchor = new Pos(anchor.x(), anchor.y(), anchor.z(), yaw, 0);
-    }
-
+    public void face(float yaw) { anchor = new Pos(anchor.x(), anchor.y(), anchor.z(), yaw, 0); }
     public void setPosition(Pos position) { anchor = position; }
     public void setMotion(Motion motion) { this.motion = motion; }
 
@@ -78,25 +83,21 @@ public final class VeyrithModel {
     }
 
     private void updateParts() {
-        double phase = animationTick * (motion == Motion.PANIC_RUN ? .78 : .32);
+        double phase = animationTick * (motion == Motion.PANIC_RUN ? .92 : .36);
         double swing = Math.sin(phase);
-        double bob = 0;
+        double opposite = -swing;
+        double bob = motion == Motion.PANIC_RUN ? Math.abs(Math.sin(phase * 2)) * .018 : 0;
         double armSwing = 0;
         double legSwing = 0;
         double spearJab = 0;
         double shieldBrace = 0;
 
         switch (motion) {
-            case PATROL -> { armSwing = swing * .09; legSwing = swing * .13; }
-            case PANIC_RUN -> {
-                armSwing = swing * .16;
-                legSwing = swing * .28;
-                bob = Math.abs(swing) * .045;
-                shieldBrace = .025;
-            }
-            case FORMATION -> shieldBrace = .045;
-            case SPEAR_THRUST -> { spearJab = Math.max(0, Math.sin(Math.min(1, animationTick / 6.0) * Math.PI)) * .42; shieldBrace = .06; }
-            case RECOVER -> { spearJab = .08; shieldBrace = .035; }
+            case PATROL -> { armSwing = swing * .045; legSwing = swing * .10; }
+            case PANIC_RUN -> { armSwing = swing * .075; legSwing = swing * .19; shieldBrace = .015; }
+            case FORMATION -> shieldBrace = .035;
+            case SPEAR_THRUST -> { spearJab = Math.max(0, Math.sin(Math.min(1, animationTick / 5.0) * Math.PI)) * .30; shieldBrace = .045; }
+            case RECOVER -> { spearJab = .045; shieldBrace = .025; }
             case IDLE -> { }
         }
 
@@ -107,13 +108,13 @@ public final class VeyrithModel {
             double y = part.y + bob;
             double z = part.z;
             switch (part.role) {
-                case LEFT_ARM -> y += armSwing;
-                case RIGHT_ARM -> { y -= armSwing; z -= spearJab; }
-                case LEFT_LEG -> y += legSwing;
-                case RIGHT_LEG -> y -= legSwing;
-                case SHIELD -> { z -= shieldBrace; y += bob * .25; }
+                // Limb motion is forward/back, not vertical bobbing. The arms counter-swing the legs.
+                case LEFT_ARM -> z -= armSwing;
+                case RIGHT_ARM -> z += armSwing;
+                case LEFT_LEG -> z -= legSwing;
+                case RIGHT_LEG -> z += legSwing;
+                case SHIELD -> z -= shieldBrace;
                 case SPEAR -> z -= spearJab;
-                case HEAD -> y += bob * .2;
                 default -> { }
             }
             double worldX = x * cos - z * sin;
