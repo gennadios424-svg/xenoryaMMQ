@@ -1,4 +1,4 @@
-name: Build Xenorya Minestom
+name: Build Veyrith Xenorya
 
 on:
   push:
@@ -19,15 +19,28 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Set up Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate Veyrith rig and animation actions
+        run: |
+          blender --background --python assets/the_unknown/build_veyrith_rig.py
+          test -s assets/the_unknown/Veyrith_Rigged.blend
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 'current'
-      - name: Build runnable server JAR
-        run: gradle clean build
-      - name: Upload JAR
+      - name: Build the single bundled runnable JAR
+        run: |
+          gradle clean build
+          test -s build/libs/Veyrith-Xenorya-0.2.0.jar
+          jar tf build/libs/Veyrith-Xenorya-0.2.0.jar | grep -q 'the_unknown.obj'
+          jar tf build/libs/Veyrith-Xenorya-0.2.0.jar | grep -q 'Veyrith_Rigged.blend'
+          jar tf build/libs/Veyrith-Xenorya-0.2.0.jar | grep -q 'build_veyrith_rig.py'
+      - name: Upload the single JAR
         uses: actions/upload-artifact@v4
         with:
-          name: xenorya-minestom-server
-          path: build/libs/*.jar
+          name: Veyrith-Xenorya
+          path: build/libs/Veyrith-Xenorya-0.2.0.jar
           if-no-files-found: error
