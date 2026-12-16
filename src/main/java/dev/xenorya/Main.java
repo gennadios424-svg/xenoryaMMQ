@@ -4,10 +4,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
-import net.minestom.server.coordinate.Vec;
-import net.minestom.server.entity.EntityCreature;
-import net.minestom.server.entity.EntityType;
-import net.minestom.server.entity.Player;
 import net.minestom.server.event.GlobalEventHandler;
 import net.minestom.server.event.player.AsyncPlayerConfigurationEvent;
 import net.minestom.server.instance.InstanceContainer;
@@ -31,8 +27,8 @@ public final class Main {
         InstanceManager instanceManager = MinecraftServer.getInstanceManager();
         InstanceContainer world = instanceManager.createInstanceContainer();
         world.setGenerator(unit -> {
-            unit.modifier().fillHeight(0, 40, Block.STONE);
-            unit.modifier().fillHeight(40, 41, Block.GRASS_BLOCK);
+            unit.modifier().fillHeight(0, 40, Block.END_STONE);
+            unit.modifier().fillHeight(40, 41, Block.PURPUR_BLOCK);
         });
 
         GlobalEventHandler events = MinecraftServer.getGlobalEventHandler();
@@ -46,70 +42,73 @@ public final class Main {
 
         server.start("0.0.0.0", 25565);
         System.out.println("Xenorya Minestom is online for Minecraft 26.2.");
-        System.out.println("Veyrith encounter is active. Join localhost:25565.");
+        System.out.println("Veyrith's multipart purple model is active. Join localhost:25565.");
     }
 
     private static final class VeyrithEncounter {
         private final InstanceContainer world;
-        private final EntityCreature mob;
-        private final Set<UUID> warnedPlayers = ConcurrentHashMap.newKeySet();
-        private final Set<UUID> angeredPlayers = ConcurrentHashMap.newKeySet();
+        private final VeyrithModel model;
+        private final Set<UUID> greetedPlayers = ConcurrentHashMap.newKeySet();
+        private long ticks;
 
         private VeyrithEncounter(InstanceContainer world) {
             this.world = world;
-            this.mob = new EntityCreature(EntityType.IRON_GOLEM);
-            this.mob.setNoGravity(true);
-            this.mob.setCustomName(Component.text("Veyrith", NamedTextColor.DARK_PURPLE));
-            this.mob.setCustomNameVisible(true);
+            this.model = new VeyrithModel(world, VEYRITH_SPAWN);
         }
 
         private void spawn() {
-            mob.setInstance(world, VEYRITH_SPAWN);
-
             MinecraftServer.getSchedulerManager()
                     .buildTask(this::tick)
-                    .repeat(TaskSchedule.tick(10))
+                    .repeat(TaskSchedule.tick(2))
                     .schedule();
         }
 
         private void tick() {
-            for (Player player : world.getPlayers()) {
-                double distance = player.getPosition().distance(mob.getPosition());
+            ticks++;
+            model.tick();
 
-                if (distance <= 9 && warnedPlayers.add(player.getUuid())) {
-                    player.sendMessage(Component.text("Veyrith: GET AWAY.", NamedTextColor.DARK_PURPLE));
-                    player.sendMessage(Component.text("A strange magical cry echoes across the End...", NamedTextColor.GRAY));
+            var players = world.getPlayers();
+            if (players.isEmpty()) {
+                model.setMotion(VeyrithModel.Motion.IDLE);
+                return;
+            }
+
+            var nearest = players.stream()
+                    .min((a, b) -> Double.compare(
+                            a.getPosition().distance(model.position()),
+                            b.getPosition().distance(model.position())))
+                    .orElse(null);
+            if (nearest == null) return;
+
+            double distance = nearest.getPosition().distance(model.position());
+            if (distance < 9 && greetedPlayers.add(nearest.getUuid())) {
+                nearest.sendMessage(Component.text("You notice Veyrith, a curious violet creature from the End.", NamedTextColor.LIGHT_PURPLE));
+            }
+
+            // Curious, non-combat movement: it approaches slowly, then floats away.
+            if (distance > 2.4 && distance < 9) {
+                model.setMotion(distance > 5.5 ? VeyrithModel.Motion.WALK : VeyrithModel.Motion.RUN);
+                double dx = nearest.getPosition().x() - model.position().x();
+                double dz = nearest.getPosition().z() - model.position().z();
+                double length = Math.max(.001, Math.sqrt(dx * dx + dz * dz));
+                double speed = distance > 5.5 ? .018 : .027;
+                model.setPosition(new Pos(
+                        model.position().x() + dx / length * speed,
+                        VEYRITH_SPAWN.y(),
+                        model.position().z() + dz / length * speed
+                ));
+            } else if (distance <= 2.4) {
+                model.setMotion(ticks % 80 < 40 ? VeyrithModel.Motion.DODGE : VeyrithModel.Motion.FLY);
+                if (ticks % 80 == 0) {
+                    model.setPosition(VEYRITH_SPAWN);
+                    greetedPlayers.remove(nearest.getUuid());
                 }
-
-                if (distance <= 5 && angeredPlayers.add(player.getUuid())) {
-                    player.sendMessage(Component.text("Veyrith is becoming restless.", NamedTextColor.DARK_PURPLE));
-                    player.sendMessage(Component.text("It reaches out and drifts towards you.", NamedTextColor.GRAY));
-                }
-
-                if (angeredPlayers.contains(player.getUuid()) && distance > 1.8) {
-                    double dx = player.getPosition().x() - mob.getPosition().x();
-                    double dy = player.getPosition().y() - mob.getPosition().y();
-                    double dz = player.getPosition().z() - mob.getPosition().z();
-                    double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-                    if (length > 0.001) {
-                        double speed = 0.075;
-                        mob.setVelocity(new Vec(
-                                dx / length * speed,
-                                Math.max(-0.02, Math.min(0.02, dy / length * speed)),
-                                dz / length * speed
-                        ));
-                    }
-                } else {
-                    mob.setVelocity(Vec.ZERO);
-                }
-
-                if (angeredPlayers.contains(player.getUuid()) && distance <= 1.8) {
-                    player.sendMessage(Component.text("Veyrith stops inches away, then vanishes into purple haze.", NamedTextColor.DARK_PURPLE));
-                    mob.teleport(VEYRITH_SPAWN);
-                    angeredPlayers.remove(player.getUuid());
-                    warnedPlayers.remove(player.getUuid());
-                }
+            } else if (ticks % 900 < 100) {
+                model.setMotion(VeyrithModel.Motion.FLY);
+            } else if (ticks % 900 < 112) {
+                model.setMotion(VeyrithModel.Motion.JUMP);
+            } else {
+                model.setMotion(VeyrithModel.Motion.IDLE);
             }
         }
     }
