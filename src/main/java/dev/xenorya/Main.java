@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Main {
     private static final Pos PLAYER_SPAWN = new Pos(0, 41, 0);
-    private static final Pos SQUAD_CENTER = new Pos(10, 42, 0);
+    private static final Pos SQUAD_CENTER = new Pos(10, 41, 0);
 
     private Main() {}
 
