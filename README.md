@@ -1,11 +1,11 @@
 # Xenorya Minestom
 
-A standalone Minestom server project targeting **Minecraft 26.2**.
+A standalone Minestom server project targeting **Minecraft Java 26.2**.
 
 ## Requirements
 
 - Java 25+
-- Gradle 9.1+ (the GitHub Actions workflow installs it for CI)
+- Gradle 9.1+ (the GitHub Actions workflow installs Gradle)
 
 ## Build
 
@@ -13,25 +13,24 @@ A standalone Minestom server project targeting **Minecraft 26.2**.
 gradle clean build
 ```
 
-The runnable shaded server JAR is written to `build/libs/xenorya-minestom-0.1.0.jar`.
+Build outputs:
+- `build/libs/Xenorya-Server-0.3.0.jar` — runnable Minestom server.
+- `build/distributions/Xenorya-Resource-Pack-26.2.zip` — resource pack for vanilla Minecraft clients.
 
 ## Run
 
 ```bash
-java -jar build/libs/xenorya-minestom-0.1.0.jar
+java -jar build/libs/Xenorya-Server-0.3.0.jar
 ```
 
-Connect with a Minecraft 26.2 client to `localhost:25565`.
+Connect using a Minecraft Java 26.2 client to `localhost:25565`.
 
-## The Unknown — prototype
+## End ship guards
 
-The first prototype creates a flat test world and spawns an iron-golem placeholder named **THE UNKNOWN**. It has a proximity warning, a scream cue in chat, an anger transition, and a non-damaging floating pursuit that resets when it reaches the player.
+The four guards now render as a single connected 3D item model named `xenorya:guard`, rather than a pile of separate item displays. The resource pack uses vanilla purple and purpur textures.
 
 ### Current limitations
 
-- The golem is a placeholder, not the final custom purple model.
-- Dialogue is currently chat text; recorded voice audio and a client resource pack are not included yet.
-- This is an early prototype, not a finished production server.
-- No projectile or damage attacks are included.
-
-The next visual pass should replace the placeholder with a custom model/resource pack and add proper purple particle and animation effects.
+- The connected model is static. Vanilla resource packs cannot add arbitrary skeletal animation to a custom humanoid entity.
+- The server currently includes the pack in its build outputs, but it does not yet automatically offer it to joining players. That requires a public HTTPS URL for the ZIP and its SHA-1 hash.
+- Movement and squad behaviour remain server-side.
