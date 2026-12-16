@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.xenorya'
-version = '0.1.0'
+version = '0.2.0'
 
 repositories {
     mavenCentral()
@@ -20,19 +20,31 @@ java {
     }
 }
 
+// Bundle the editable creature source and generated Blender rig inside the same runnable JAR.
+sourceSets {
+    main {
+        resources {
+            srcDir 'assets/the_unknown'
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
 tasks.named('jar') {
-    manifest {
-        attributes 'Main-Class': 'dev.xenorya.Main'
-    }
+    enabled = false
 }
 
 tasks.named('shadowJar') {
+    archiveBaseName = 'Veyrith-Xenorya'
+    archiveVersion = project.version
     archiveClassifier = ''
     mergeServiceFiles()
+    manifest {
+        attributes 'Main-Class': 'dev.xenorya.Main'
+    }
 }
 
 tasks.named('build') {
