@@ -13,12 +13,14 @@ import net.minestom.server.instance.block.Block;
 import net.minestom.server.sound.SoundEvent;
 import net.minestom.server.timer.TaskSchedule;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Main {
     private static final Pos PLAYER_SPAWN = new Pos(0, 41, 0);
-    private static final Pos VEYRITH_SPAWN = new Pos(10, 42, 0);
+    private static final Pos SQUAD_CENTER = new Pos(10, 42, 0);
 
     private Main() {}
 
@@ -37,25 +39,33 @@ public final class Main {
             event.getPlayer().setRespawnPoint(PLAYER_SPAWN);
         });
 
-        new VeyrithEncounter(world).spawn();
+        new VeyrithSquad(world).spawn();
         server.start("0.0.0.0", 25565);
         System.out.println("Xenorya Minestom is online for Minecraft 26.2.");
-        System.out.println("Veyrith encounter active. Join localhost:25565.");
+        System.out.println("Veyrith ship-guard squad active. Join localhost:25565.");
     }
 
-    private static final class VeyrithEncounter {
+    private static final class VeyrithSquad {
+        private static final int SOLDIER_COUNT = 4;
+        private static final double ALERT_RADIUS = 15.0;
+        private static final double RELEASE_RADIUS = 21.0;
         private final InstanceContainer world;
-        private final VeyrithModel model;
+        private final List<VeyrithModel> soldiers = new ArrayList<>();
         private final java.util.Set<UUID> announced = ConcurrentHashMap.newKeySet();
-        private long ticks;
+        private boolean alerted;
         private int attackCooldown;
         private int attackWindup;
-        private int attackRecovery;
-        private int roarCooldown;
+        private int recovery;
+        private long ticks;
+        private float formationYaw;
 
-        private VeyrithEncounter(InstanceContainer world) {
+        private VeyrithSquad(InstanceContainer world) {
             this.world = world;
-            this.model = new VeyrithModel(world, VEYRITH_SPAWN);
+            for (int i = 0; i < SOLDIER_COUNT; i++) {
+                double offset = (i - (SOLDIER_COUNT - 1) / 2.0) * 1.15;
+                soldiers.add(new VeyrithModel(world,
+                        new Pos(SQUAD_CENTER.x() + offset, SQUAD_CENTER.y(), SQUAD_CENTER.z())));
+            }
         }
 
         private void spawn() {
@@ -64,92 +74,127 @@ public final class Main {
         }
 
         private void tick() {
-            ticks++;
+            ticks += 2;
+            soldiers.forEach(VeyrithModel::tick);
             if (attackCooldown > 0) attackCooldown--;
-            if (roarCooldown > 0) roarCooldown--;
-            model.tick();
+            if (attackWindup > 0) attackWindup--;
+            if (recovery > 0) recovery--;
 
-            var players = world.getPlayers();
-            if (players.isEmpty()) {
+            var target = world.getPlayers().stream()
+                    .min((a, b) -> Double.compare(
+                            a.getPosition().distance(SQUAD_CENTER),
+                            b.getPosition().distance(SQUAD_CENTER)))
+                    .orElse(null);
+
+            if (target == null) {
+                alerted = false;
                 patrol();
                 return;
             }
 
-            var target = players.stream().min((a, b) -> Double.compare(
-                    a.getPosition().distance(model.position()),
-                    b.getPosition().distance(model.position()))).orElse(null);
-            if (target == null) return;
-
-            Pos current = model.position();
-            Pos targetPos = target.getPosition();
-            double dx = targetPos.x() - current.x();
-            double dz = targetPos.z() - current.z();
+            Pos player = target.getPosition();
+            double dx = player.x() - SQUAD_CENTER.x();
+            double dz = player.z() - SQUAD_CENTER.z();
             double distance = Math.sqrt(dx * dx + dz * dz);
-            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-            model.face(yaw);
+            formationYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
 
-            if (distance < 12 && announced.add(target.getUuid())) {
-                target.sendMessage(Component.text("Veyrith has noticed you.", NamedTextColor.DARK_PURPLE));
-                play(target, SoundEvent.ENTITY_ENDERMAN_STARE, 0.8f, 0.65f);
-            }
-
-            // Attack animation is committed before damage, so the player sees the wind-up.
-            if (attackWindup > 0) {
-                attackWindup--;
-                model.setMotion(VeyrithModel.Motion.ATTACK);
-                if (attackWindup == 2) {
-                    target.damage(net.minestom.server.entity.damage.Damage.fromEntity(model.damageSource(), 4.0f));
-                    target.takeKnockback(0.55f, Math.sin(Math.toRadians(yaw)), -Math.cos(Math.toRadians(yaw)));
-                    play(target, SoundEvent.ENTITY_WARDEN_ATTACK_IMPACT, 0.9f, 0.8f);
-                    attackRecovery = 8;
+            if (!alerted && distance <= ALERT_RADIUS) {
+                alerted = true;
+                if (announced.add(target.getUuid())) {
+                    target.sendMessage(Component.text("The Veyrith guards block your way.", NamedTextColor.DARK_PURPLE));
                 }
-                return;
-            }
-            if (attackRecovery > 0) {
-                attackRecovery--;
-                model.setMotion(VeyrithModel.Motion.ATTACK_RECOVER);
-                return;
+                play(target, SoundEvent.ENTITY_ENDERMAN_STARE, 0.75f, 0.7f);
             }
 
-            if (distance <= 2.15 && attackCooldown == 0) {
-                attackCooldown = 38;
-                attackWindup = 7;
-                model.setMotion(VeyrithModel.Motion.ATTACK);
-                play(target, SoundEvent.ENTITY_WARDEN_ROAR, 0.95f, 0.62f);
+            if (alerted && distance >= RELEASE_RADIUS) {
+                alerted = false;
+                attackWindup = 0;
+                recovery = 0;
+                patrol();
                 return;
             }
 
-            if (distance > 2.15) {
-                double speed = distance > 5.5 ? 0.105 : 0.075;
-                model.setMotion(distance > 5.5 ? VeyrithModel.Motion.RUN : VeyrithModel.Motion.WALK);
-                double step = Math.min(speed, Math.max(0, distance - 1.65));
-                model.setPosition(new Pos(current.x() + dx / Math.max(0.001, distance) * step,
-                        VEYRITH_SPAWN.y(), current.z() + dz / Math.max(0.001, distance) * step, yaw, 0));
-            } else {
-                // Short sidestep instead of endlessly hovering inside the player's hitbox.
-                model.setMotion(VeyrithModel.Motion.DODGE);
-                double side = Math.sin(ticks * 0.13) * 0.035;
-                model.setPosition(new Pos(current.x() + Math.cos(Math.toRadians(yaw)) * side,
-                        VEYRITH_SPAWN.y(), current.z() + Math.sin(Math.toRadians(yaw)) * side, yaw, 0));
+            if (!alerted) {
+                patrol();
+                return;
             }
 
-            // Occasional leap to reposition; flight is a short special movement, not the idle state.
-            if (ticks % 260 == 0 && distance > 4 && distance < 10) {
-                model.setMotion(VeyrithModel.Motion.JUMP);
-                model.setPosition(new Pos(current.x(), current.y() + 0.25, current.z(), yaw, 0));
+            // The squad faces as one unit. Slots are perpendicular to the player's direction.
+            double sideX = Math.cos(Math.toRadians(formationYaw));
+            double sideZ = Math.sin(Math.toRadians(formationYaw));
+            boolean allInPlace = true;
+
+            for (int i = 0; i < soldiers.size(); i++) {
+                VeyrithModel soldier = soldiers.get(i);
+                double slot = (i - (SOLDIER_COUNT - 1) / 2.0) * 1.05;
+                Pos goal = new Pos(SQUAD_CENTER.x() + sideX * slot, SQUAD_CENTER.y(),
+                        SQUAD_CENTER.z() + sideZ * slot, formationYaw, 0);
+                Pos here = soldier.position();
+                double sx = goal.x() - here.x();
+                double sz = goal.z() - here.z();
+                double remaining = Math.sqrt(sx * sx + sz * sz);
+
+                if (remaining > 0.16) {
+                    allInPlace = false;
+                    double step = Math.min(0.24, remaining);
+                    soldier.setMotion(VeyrithModel.Motion.PANIC_RUN);
+                    soldier.setPosition(new Pos(here.x() + sx / remaining * step, SQUAD_CENTER.y(),
+                            here.z() + sz / remaining * step, formationYaw, 0));
+                } else {
+                    soldier.setPosition(new Pos(here.x(), SQUAD_CENTER.y(), here.z(), formationYaw, 0));
+                    soldier.setMotion(VeyrithModel.Motion.FORMATION);
+                }
             }
+
+            // They do not attack while still scrambling into their shield wall.
+            if (!allInPlace || distance > 2.6 || attackCooldown > 0 || attackWindup > 0 || recovery > 0) {
+                if (attackWindup > 0) soldiers.forEach(s -> s.setMotion(VeyrithModel.Motion.SPEAR_THRUST));
+                else if (recovery > 0) soldiers.forEach(s -> s.setMotion(VeyrithModel.Motion.RECOVER));
+                return;
+            }
+
+            attackCooldown = 34;
+            attackWindup = 6;
+            soldiers.forEach(s -> s.setMotion(VeyrithModel.Motion.SPEAR_THRUST));
+            play(target, SoundEvent.ENTITY_WARDEN_ROAR, 0.55f, 1.25f);
+            // Damage lands at the end of the short synchronized spear-thrust wind-up.
+            MinecraftServer.getSchedulerManager().buildTask(() -> {
+                if (target.isOnline() && target.getInstance() == world
+                        && target.getPosition().distance(SQUAD_CENTER) <= 3.2) {
+                    target.damage(net.minestom.server.entity.damage.Damage.fromEntity(
+                            soldiers.get(0).damageSource(), 2.0f));
+                    target.takeKnockback(0.35f, Math.sin(Math.toRadians(formationYaw)),
+                            -Math.cos(Math.toRadians(formationYaw)));
+                    play(target, SoundEvent.ENTITY_WARDEN_ATTACK_IMPACT, 0.65f, 1.1f);
+                }
+                recovery = 8;
+            }).delay(TaskSchedule.tick(6)).schedule();
         }
 
         private void patrol() {
-            double angle = ticks * 0.012;
-            double x = VEYRITH_SPAWN.x() + Math.cos(angle) * 2.6;
-            double z = VEYRITH_SPAWN.z() + Math.sin(angle) * 2.6;
-            double dx = x - model.position().x();
-            double dz = z - model.position().z();
-            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-            model.face(yaw);
-            model.setMotion(VeyrithModel.Motion.WALK);
-            model.setPosition(new Pos(x, VEYRITH_SPAWN.y(), z, yaw, 0));
+            double angle = ticks * 0.004;
+            double centerX = SQUAD_CENTER.x() + Math.cos(angle) * 1.4;
+            double centerZ = SQUAD_CENTER.z() + Math.sin(angle) * 1.4;
+            for (int i = 0; i < soldiers.size(); i++) {
+                double slot = (i - (SOLDIER_COUNT - 1) / 2.0) * 1.05;
+                double x = centerX + slot;
+                double z = centerZ;
+                VeyrithModel soldier = soldiers.get(i);
+                Pos here = soldier.position();
+                double dx = x - here.x();
+                double dz = z - here.z();
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                if (dist > 0.06) {
+                    double step = Math.min(0.045, dist);
+                    soldier.setMotion(VeyrithModel.Motion.PATROL);
+                    soldier.setPosition(new Pos(here.x() + dx / dist * step, SQUAD_CENTER.y(),
+                            here.z() + dz / dist * step, yaw, 0));
+                } else {
+                    soldier.setMotion(VeyrithModel.Motion.IDLE);
+                    soldier.face(yaw);
+                }
+            }
         }
 
         private static void play(net.minestom.server.entity.Player player, SoundEvent sound,
